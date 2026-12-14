@@ -103,7 +103,8 @@ public final class GeofenceRuntime {
     }
 
     static String summary(AddressTaskItem item, boolean enter) {
-        String name = item.t() == null ? "" : item.t();
+        String name = io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat.address(item);
+        if (name == null) name = "";
         int r = radiusOf(item);
         if (InjectUi.zh()) {
             return (enter ? "到达 " : "离开 ") + name + "（半径 " + r + " 米）";

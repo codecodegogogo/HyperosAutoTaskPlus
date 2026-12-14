@@ -3,6 +3,7 @@ package io.github.codecodegogogo.HyperosAutoTaskPlus.inject;
 import android.text.TextUtils;
 
 import com.miui.autotask.taskitem.LunchAppItem;
+import io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat;
 
 import java.util.Iterator;
 import java.util.List;
@@ -42,15 +43,10 @@ public abstract class FirstAppConditionItem extends LunchAppItem {
      */
     @Override
     public String g() {
-        if (TextUtils.isEmpty(u())) {
-            return x();
+        if (TextUtils.isEmpty(ModelCompat.appName(this))) {
+            return emptyHint(isStart());
         }
         return String.format(summaryFormat(isStart()), joinAppNames());
-    }
-
-    @Override
-    protected String x() {
-        return emptyHint(isStart());
     }
 
     /** 所选应用里是否包含这个包名 */
@@ -58,14 +54,14 @@ public abstract class FirstAppConditionItem extends LunchAppItem {
         if (TextUtils.isEmpty(pkg)) {
             return false;
         }
-        return pkg.equals(y()) || z().contains(pkg);
+        return pkg.equals(ModelCompat.packageName(this)) || ModelCompat.packages(this).contains(pkg);
     }
 
     /** 复刻 LunchAppItem.w()：appName + appNames 去重后用中文逗号拼接 */
     private String joinAppNames() {
         StringBuilder sb = new StringBuilder();
-        List names = v();
-        String first = u();
+        List names = ModelCompat.appNames(this);
+        String first = ModelCompat.appName(this);
         if (!names.contains(first) && !TextUtils.isEmpty(first)) {
             sb.append(first).append("，");
         }

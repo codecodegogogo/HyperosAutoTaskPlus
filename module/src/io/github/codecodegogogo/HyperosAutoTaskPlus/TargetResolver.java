@@ -24,11 +24,11 @@ final class TargetResolver {
     private static final String TAG = MainHook.TAG;
     private static final String CLASS_TASK_ITEM = "com.miui.autotask.taskitem.TaskItem";
 
-    /** 12.3.x / 12.8.x；13.5.x / 13.6.x */
-    private static final String[] FACTORY = {"g2.M0", "Z1.I0", "i6.l2", "m6.h2"};
-    private static final String[] EDITOR = {"g2.K0", "Z1.G0", "i6.j2", "m6.f2"};
-    private static final String[] ENGINE = {"b2.j", "U1.j", "d6.m", "h6.m"};
-    private static final String[] ADAPTER = {"Y1.v", "Y1.u", "R1.v", "a6.v", "e6.v"};
+    /** 12.3.x / 12.8.x；13.5.x / 13.6.x / 13.8.1 */
+    private static final String[] FACTORY = {"g2.M0", "Z1.I0", "i6.l2", "m6.h2", "l6.h2"};
+    private static final String[] EDITOR = {"g2.K0", "Z1.G0", "i6.j2", "m6.f2", "l6.f2"};
+    private static final String[] ENGINE = {"b2.j", "U1.j", "d6.m", "h6.m", "g6.n"};
+    private static final String[] ADAPTER = {"Y1.v", "Y1.u", "R1.v", "a6.v", "e6.v", "d6.v"};
 
     private static final Set<String> LOGGED = ConcurrentHashMap.newKeySet();
 
@@ -57,7 +57,11 @@ final class TargetResolver {
     /** 任务引擎：p/t(TaskItem)、b1/d1/o1(String,List)、K/O(ConcurrentHashMap)。 */
     static Class<?> engine(ClassLoader cl) {
         Class<?> taskItem = load(cl, CLASS_TASK_ITEM);
-        return find(cl, ENGINE, cls -> (hasMethod(cls, "p", void.class, taskItem)
+        return find(cl, ENGINE, cls -> "g6.n".equals(cls.getName())
+                ? hasMethod(cls, "u", void.class, taskItem)
+                    && hasMethod(cls, "q1", void.class, String.class, List.class)
+                    && hasMethod(cls, "P", void.class, ConcurrentHashMap.class)
+                : (hasMethod(cls, "p", void.class, taskItem)
                     || hasMethod(cls, "t", void.class, taskItem))
                 && (hasMethod(cls, "b1", void.class, String.class, List.class)
                     || hasMethod(cls, "d1", void.class, String.class, List.class)

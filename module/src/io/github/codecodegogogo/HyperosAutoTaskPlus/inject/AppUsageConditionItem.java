@@ -3,6 +3,7 @@ package io.github.codecodegogogo.HyperosAutoTaskPlus.inject;
 import android.text.TextUtils;
 
 import com.miui.autotask.taskitem.LunchAppItem;
+import io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -113,16 +114,16 @@ public class AppUsageConditionItem extends LunchAppItem {
         if (TextUtils.isEmpty(pkg)) {
             return false;
         }
-        return pkg.equals(y()) || z().contains(pkg);
+        return pkg.equals(ModelCompat.packageName(this)) || ModelCompat.packages(this).contains(pkg);
     }
 
     public List<String> selectedPackages() {
         ArrayList<String> result = new ArrayList<>();
-        String single = y();
+        String single = ModelCompat.packageName(this);
         if (!TextUtils.isEmpty(single)) {
             result.add(single);
         }
-        for (Object pkg : z()) {
+        for (Object pkg : ModelCompat.packages(this)) {
             if (pkg instanceof String && !result.contains(pkg)) {
                 result.add((String) pkg);
             }
@@ -132,11 +133,11 @@ public class AppUsageConditionItem extends LunchAppItem {
 
     public String appNamesSummary() {
         StringBuilder result = new StringBuilder();
-        String single = u();
+        String single = ModelCompat.appName(this);
         if (!TextUtils.isEmpty(single)) {
             result.append(single);
         }
-        for (Object name : v()) {
+        for (Object name : ModelCompat.appNames(this)) {
             if (!(name instanceof String) || TextUtils.equals(single, (String) name)) {
                 continue;
             }
@@ -157,10 +158,10 @@ public class AppUsageConditionItem extends LunchAppItem {
     }
 
     private boolean hasSelectedApp() {
-        if (!TextUtils.isEmpty(y())) {
+        if (!TextUtils.isEmpty(ModelCompat.packageName(this))) {
             return true;
         }
-        Iterator iterator = z().iterator();
+        Iterator iterator = ModelCompat.packages(this).iterator();
         while (iterator.hasNext()) {
             Object pkg = iterator.next();
             if (pkg instanceof String && !TextUtils.isEmpty((String) pkg)) {

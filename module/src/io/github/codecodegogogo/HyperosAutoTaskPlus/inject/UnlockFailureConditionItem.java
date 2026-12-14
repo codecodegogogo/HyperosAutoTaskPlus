@@ -30,7 +30,7 @@ public class UnlockFailureConditionItem extends TaskItem {
         UnlockFailureConditionItem result = new UnlockFailureConditionItem();
         result.threshold = threshold;
         result.resetCondition = !resetCondition;
-        result.s(j());
+        io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat.uuid(result, j());
         return result;
     }
 }

@@ -16,18 +16,9 @@ import miuix.appcompat.app.AlertDialog;
 /**
  * 「隐身模式」结果的运行时：真正去切换隐身模式，以及给编辑页弹「开启/关闭」单选框。
  *
- * 隐身模式属于权限中心（com.miui.permcenter），系统设置页里那个开关
- * （InvisibleModeActivity）和内置磁贴（InvisibleModeTileService）切换时做的事完全一样：
- *   1. com.miui.permcenter.v$a.d(Context, boolean)
- *        -> Settings.Secure "key_invisible_mode_state" = 1/0
- *        -> persist.sys.invisible_mode = "1"/"0"
- *      （内部先看 v.n：本机是否支持隐身模式，不支持则什么都不做）
- *   2. startService(InvisibleModeService)
- *        服务读回上面的开关，对相机/麦克风/定位等 AppOps 下发用户限制，并发通知、同步状态栏
- *   3. 广播 miui.security.invisible.switch（仅本应用内）
- *        让正开着的设置页 / 磁贴刷新自己的勾选状态
- * 这里按同样的顺序做一遍。v$a 是混淆名，找不到时退回直接写设置项 + 属性，
- * 效果与 v$a.d 一致。InvisibleModeService 和自动任务引擎同在 remote 进程。
+ * 13.8.1 的 com.miui.permcenter.w$a.d(Context, boolean) 使用 w.l 作为支持门禁；
+ * n 是无关的功能标志，不能用它推断隐身模式支持。旧版候选仅在其门禁经过验证时启用。
+ * 未确认支持或宿主写入器不可用时保持保守，不写设置/属性，也不启动服务。
  *
  * 这个类被注入到安全中心的 ClassLoader 里，hook 侧只能通过反射调用这里的 public static 方法，
  * 参数类型统一用 Context / Object / Runnable，避免跨 ClassLoader 的类型不匹配。
@@ -37,11 +28,11 @@ public final class InvisibleModeRuntime {
     private static final String TAG = "HyperAutoEnh";
 
     private static final String SETTING_STATE = "key_invisible_mode_state";
-    private static final String PROP_STATE = "persist.sys.invisible_mode";
-    /** 静态字段 n：本机是否支持隐身模式 */
-    private static final String CLASS_FEATURE = "com.miui.permcenter.v";
-    /** d(Context, boolean) 写开关；b(Context) 读开关 */
-    private static final String CLASS_STATE = "com.miui.permcenter.v$a";
+    /** 与具体写入器严格配对，禁止跨版本猜字段。 */
+    private static final String[][] STATE_WRITER_FEATURE = {
+            // 13.6 v$a 的门禁尚无可靠本地证据，不启用未经验证的字段配对。
+            {"com.miui.permcenter.w$a", "com.miui.permcenter.w", "l"}
+    };
     private static final String CLASS_SERVICE = "com.miui.permcenter.service.InvisibleModeService";
     private static final String ACTION_SWITCHED = "miui.security.invisible.switch";
 
@@ -86,7 +77,7 @@ public final class InvisibleModeRuntime {
             return;
         }
         final InvisibleModeResultItem item = (InvisibleModeResultItem) itemObj;
-        final int[] picked = {item.u()};
+        final int[] picked = {io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat.switchIndex(item)};
         new AlertDialog.Builder(context)
                 .setTitle(title())
                 .setSingleChoiceItems(new CharSequence[]{onText(), offText()}, picked[0],
@@ -99,7 +90,7 @@ public final class InvisibleModeRuntime {
                 .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        item.v(picked[0] == INDEX_ON);
+                        io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat.switchValue(item, picked[0] == INDEX_ON);
                         if (onConfirm != null) {
                             onConfirm.run();
                         }
@@ -111,7 +102,7 @@ public final class InvisibleModeRuntime {
 
     // ------------------------------------------------------------------ 切换隐身模式
 
-    /** 当前隐身模式是否开启（与 v$a.b 相同的判据） */
+    /** 当前隐身模式是否开启（读取宿主共用的 Secure 状态项） */
     public static boolean isOn() {
         Context ctx = context();
         return ctx != null
@@ -124,13 +115,9 @@ public final class InvisibleModeRuntime {
             Log.e(TAG, "invisible mode: no context, skip");
             return;
         }
-        if (!supported()) {
-            Log.w(TAG, "invisible mode: not supported on this device (v.n == false), skip");
-            return;
-        }
         if (!writeState(ctx, on)) {
-            Settings.Secure.putInt(ctx.getContentResolver(), SETTING_STATE, on ? 1 : 0);
-            setProp(PROP_STATE, on ? "1" : "0");
+            Log.w(TAG, "invisible mode: no verified supported host writer, skip");
+            return;
         }
         try {
             ctx.startService(new Intent().setClassName(ctx.getPackageName(), CLASS_SERVICE));
@@ -145,37 +132,26 @@ public final class InvisibleModeRuntime {
         Log.i(TAG, "invisible mode -> " + (on ? "on" : "off"));
     }
 
-    /** 优先走安全中心自己的 v$a.d()，它内部带 v.n 判断；返回 false 表示这个混淆名已失效 */
+    /** 只有字段存在且为 true 时才调用原生写入器；反射失败绝不退化为直接写设置。 */
     private static boolean writeState(Context ctx, boolean on) {
-        try {
-            Class<?> state = Class.forName(CLASS_STATE, true, InvisibleModeRuntime.class.getClassLoader());
-            Method d = state.getMethod("d", Context.class, boolean.class);
-            d.invoke(null, ctx, on);
-            return true;
-        } catch (Throwable t) {
-            Log.w(TAG, "invisible mode: " + CLASS_STATE + ".d unavailable, writing settings directly: " + t);
-            return false;
+        for (String[] pair : STATE_WRITER_FEATURE) {
+            try {
+                ClassLoader loader = InvisibleModeRuntime.class.getClassLoader();
+                Class<?> writerClass = Class.forName(pair[0], true, loader);
+                Class<?> featureClass = Class.forName(pair[1], true, loader);
+                Field gate = featureClass.getField(pair[2]);
+                if (gate.getType() != boolean.class || !gate.getBoolean(null)) {
+                    Log.i(TAG, "invisible mode: host support gate disabled");
+                    return false;
+                }
+                Method writer = writerClass.getMethod("d", Context.class, boolean.class);
+                writer.invoke(null, ctx, on);
+                return true;
+            } catch (Throwable t) {
+                Log.w(TAG, "invisible mode: verified host writer unavailable", t);
+            }
         }
-    }
-
-    private static boolean supported() {
-        try {
-            Class<?> feature = Class.forName(CLASS_FEATURE, true, InvisibleModeRuntime.class.getClassLoader());
-            Field n = feature.getField("n");
-            return n.getBoolean(null);
-        } catch (Throwable t) {
-            // 混淆名变了就无从判断，交给后面的 v$a.d / InvisibleModeService 自己把关
-            return true;
-        }
-    }
-
-    private static void setProp(String key, String value) {
-        try {
-            Class<?> sp = Class.forName("android.os.SystemProperties");
-            sp.getMethod("set", String.class, String.class).invoke(null, key, value);
-        } catch (Throwable t) {
-            Log.e(TAG, "invisible mode: set " + key + " failed", t);
-        }
+        return false;
     }
 
     private static Context context() {

@@ -27,10 +27,11 @@ final class ThenExecutionEngineHook {
         Class<?> engine = TargetResolver.engine(lp.classLoader);
         Class<?> factory = TargetResolver.factory(lp.classLoader);
         Class<?> bean = XposedHelpers.findClass("com.miui.autotask.bean.r", lp.classLoader);
-        Method execute = HookUtils.findMethod(engine, new String[]{"i0", "n0"}, void.class, bean);
-        Method unregister = HookUtils.findMethod(engine, new String[]{"b1", "d1", "o1"},
+        boolean version138 = "g6.n".equals(engine.getName());
+        Method execute = HookUtils.findMethod(engine, version138 ? new String[]{"o0"} : new String[]{"i0", "n0"}, void.class, bean);
+        Method unregister = HookUtils.findMethod(engine, version138 ? new String[]{"q1"} : new String[]{"b1", "d1", "o1"},
                 void.class, String.class, List.class);
-        Method load = HookUtils.findMethod(engine, new String[]{"u", "y"}, void.class, bean, boolean.class);
+        Method load = HookUtils.findMethod(engine, version138 ? new String[]{"z"} : new String[]{"u", "y"}, void.class, bean, boolean.class);
         if (execute == null || unregister == null || load == null) {
             throw new IllegalStateException("再执行所需的引擎方法未找到");
         }
@@ -46,7 +47,7 @@ final class ThenExecutionEngineHook {
                 start(param.thisObject, factory);
                 Object task = param.args[0];
                 Frame frame = new Frame(task, (String) XposedHelpers.callMethod(task, "n"),
-                        (Boolean) XposedHelpers.callMethod(task, "q"));
+                        ModelCompat.executed(task));
                 EXECUTIONS.get().push(frame);
                 param.setObjectExtra(FRAME_KEY, frame);
             }

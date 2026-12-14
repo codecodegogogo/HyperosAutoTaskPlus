@@ -73,7 +73,7 @@ public class LightConditionItem extends TaskItem {
     LightConditionItem opposite() {
         LightConditionItem o = new LightConditionItem();
         o.set(!above, lux);
-        o.s(j());
+        io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat.uuid(o, j());
         return o;
     }
 }

@@ -65,7 +65,7 @@ final class TimeExitConditionHook {
             }
             for (Object item : exitItems) {
                 if ("key_condition_list".equals(XposedHelpers.callMethod(item, "e"))) {
-                    XposedHelpers.callMethod(item, "u", exitItems.size() == 1);
+                    ModelCompat.defaultRow(item, exitItems.size() == 1);
                 }
             }
             XposedHelpers.callMethod(XposedHelpers.getObjectField(exits, "c"), "notifyDataSetChanged");

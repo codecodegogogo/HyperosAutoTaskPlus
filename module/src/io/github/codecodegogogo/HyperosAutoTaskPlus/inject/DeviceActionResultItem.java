@@ -72,6 +72,9 @@ public class DeviceActionResultItem extends TaskItem {
         if (restoresOnExit()) DeviceActionRuntime.execute(this, true);
     }
 
+    /** 13.8.1 native restoration slot, also callable with the legacy compile stub. */
+    public void p() { o(); }
+
     public boolean isRecording() {
         return FirstAppKeys.KEY_AUDIO_RECORD_RESULT.equals(actionKey)
                 || FirstAppKeys.KEY_SCREEN_RECORD_RESULT.equals(actionKey);

@@ -151,7 +151,7 @@ final class ExitConditionHook {
                         if (extra == null || exitList == null) {
                             return;
                         }
-                        XposedHelpers.callMethod(extra, "p", true);
+                        ModelCompat.checked(extra, true);
                         insertBeforeAddRow(exitList, extra, defaultItem);
                     }
                 });
@@ -269,7 +269,7 @@ final class ExitConditionHook {
                     if (opposite == null) {
                         return;
                     }
-                    XposedHelpers.callMethod(opposite, "p", true);
+                    ModelCompat.checked(opposite, true);
                     insertBeforeAddRow(self, opposite, defaultItem);
                     return;
                 }
@@ -286,7 +286,7 @@ final class ExitConditionHook {
                         return;
                     }
                     boolean checked = (Boolean) XposedHelpers.callMethod(items.get(at), "k");
-                    XposedHelpers.callMethod(extra, "p", checked);
+                    ModelCompat.checked(extra, checked);
                     items.set(at, extra);
                     Object adapter = XposedHelpers.getObjectField(self, "c");
                     XposedHelpers.callMethod(adapter, "notifyItemChanged", at);
@@ -346,7 +346,7 @@ final class ExitConditionHook {
                     if (check != null) {
                         check.setVisibility(View.GONE);
                     }
-                    XposedHelpers.callMethod(item, "p", true);
+                    ModelCompat.checked(item, true);
                 }
             }
         });

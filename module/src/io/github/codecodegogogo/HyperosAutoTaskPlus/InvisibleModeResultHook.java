@@ -147,7 +147,7 @@ final class InvisibleModeResultHook {
                     return;
                 }
                 // 和原生一样，新添加时单选框默认停在「开启」
-                XposedHelpers.callMethod(item, "v", true);
+                ModelCompat.switchValue(item, true);
                 final Object self = param.thisObject;
                 Runnable onConfirm = () -> {
                     // AddBaseFragment.w0/t0(TaskItem)：把结果塞进 Intent 返回给任务编辑页

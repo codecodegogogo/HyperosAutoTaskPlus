@@ -39,6 +39,9 @@ public class ActionChainResultItem extends TaskItem {
     /** 一次性结果，退出时不恢复。 */
     @Override public void o() {}
 
+    /** 13.8.1 native restoration slot; no invoke-super against old compile stubs. */
+    public void p() { o(); }
+
     public String getChainId() { return chainId == null ? "" : chainId; }
     public String getChainName() { return chainName == null ? "" : chainName; }
 

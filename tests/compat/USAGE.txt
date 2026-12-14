@@ -1,0 +1,93 @@
+13.8.1 宿主兼容性离线回归
+========================
+
+入口：tests/compat/check_1381.py
+环境：Python 3.10+，仅标准库；本机已用 D:/Environment/python/python.exe 3.12.5 验证。
+smali 是 Android 字节码的文本表示；本测试读取声明及局部调用链，不运行宿主代码。
+
+运行方法（PowerShell，任何工作目录均可）
+--------------------------------------
+& 'D:/Environment/python/python.exe' -I 'D:/Code/HyperosAutoTaskPlus/tests/compat/check_1381.py' --decoded 'D:/路径/到/13.8.1/decoded'
+
+python 为解释器；-I 为隔离模式，排除当前工作目录、用户 site-packages 及 PYTHON* 环境变量的导入影响。
+--decoded 为用户已经提供的 apktool 反编译根目录，需有 apktool.yml 和 smali*/ 子目录。
+脚本通过自身文件位置定位正式模块源码，不依赖当前工作目录。
+仅运行解析器与方法查找模型自测，无需任何宿主文件：
+& 'D:/Environment/python/python.exe' -I 'D:/Code/HyperosAutoTaskPlus/tests/compat/check_1381.py' --self-test
+
+退出码：0 全部通过；1 有真实契约失败或解析错误；2 参数错误。
+不要将命令接到未保留首个命令退出码的管道后，再使用管道退出码判断通过。
+不指定 decoded 不会自动扫描 APK、磁盘、草稿或旧版本，也不会跳过宿主检查伪装通过。
+入口不编译、不安装、不联网、不调用设备、不读取凭据、不创建文件或缓存。
+输出仅到控制台；如需保存日志，请使用独立的“草稿/日期_版本_兼容回归”批次目录。
+
+覆盖范围
+--------
+1. apktool.yml 的 versionName 必须是 13.8.1-261023.0.1。
+2. 从 TargetResolver.java 动态读取 FACTORY/EDITOR/ENGINE/ADAPTER 候选顺序。
+   必须分别包含已证实的 l6.h2/l6.f2/g6.n/d6.v；验证签名、回调接口、
+   editor 静态方法与参数、adapter 字段及 holder；更早候选不得误命中。
+   用 Python 静态谓词镜像正式签名验证器，关键源码约束另有守卫。
+3. 从 MacroForegroundHook.java 动态提取 version138 的显式选择、loadClass 和全部
+   exact 调用，对 platform/folded/foldBlocked/ready/noUsingMacro/foreground/eligibility/start/stop/
+   changed/exit/destroy/receive/dockCleanup/dockExit/dockPackage 共 16 个目标逐项断言
+   类、方法名、参数/返回类型、要求静态的方法及 callback.a 类型，不使用调用数量下限。
+   包括 da.b、GameBoosterService$c/$j、l8.b、前台查询和 Dock 方法。
+   验证显式版本门禁与禁止跨名称兜底，以及选中 receiver 的熄屏事件常量。
+   ForegroundInfo 是外部框架类型，始终保留其描述符参与签名验证；若随 decoded 提供，
+   校验包名与 UID 字段类型，否则输出“框架待验”，不因 APK 未包含框架类而提前失败。
+   exit 支持 version138 ? "v0" : "s0"，验证新版 v0 的 0x74 消息经 L0/M0
+   进入 Handler.sendEmptyMessage，不能把新版刷新列表的 s0 当作退出方法。
+4. CTA（联网隐私确认）按生产 CLASSES 顺序选择首个有效候选，实际首命中必须是 zi.z。
+   D()Z 必须静态；W(Z)V 只检查声明签名，与生产代码一致，不额外要求静态。
+   Hook 仅在安全中心主页 MainFragment.N1 或自动任务 AddBaseActivity 的 CTA 调用栈返回 true，
+   并用 CtaBypassCallerTest 验证反垃圾 CTA 与 CloudControl 网络检查不命中。
+5. 动态读取 TimeExitEngineHook 的全部八个方法选择，验证 version138 判据为 g6.n。
+   仅解析 version138 ? 新版数组 : 旧版数组的有效新版分支，不合并两支候选；
+   再按 HookUtils 的规则解析。
+   先按名称和参数查找（含继承），再按返回值+参数逐层唯一兜底；排除 synthetic/bridge。
+   存在唯一改名方法时允许通过；多个同签名方法歧义时失败，不直接把改名判失败。
+6. 职责验证不仅搜方法名：reset 的 y 必须读取 end-time getter v()I，调用 E0
+   创建 PendingIntent，再调用真正使用 AlarmManager 的 t；恢复方法 z 也必须调用 y。
+   新版 x 是 start alarm，不能拿同签名 x 冒充旧版 reset x。
+   时间退出分发从 OperationListCollectService.onStartCommand 的对应 switch 分支
+   校验 q0，不允许把同签名 p0 当作退出分发。
+7. 内存自测覆盖唯一改名、歧义拒绝、精确命中优先、synthetic 排除、父类查找、
+   子类错误返回值遮蔽，以及“名称/签名正确但职责错误”的反例。
+
+已知限制
+--------
+这是纯静态契约检查，不是 Java 反射集成测试；未编译或运行模块。
+源码守卫能发现关键谓词变化，但不是完整 Java 语义解释器；修改复杂控制流时必须人工复核模型。
+只支持当前源码的局部 Java 表达式形式，不认识的新形式会失败而非静默跳过。
+smali 只支持明确类路径下的常见 apktool 输出；Windows 上按 class 声明区分大小写，
+避免把 Z1 等旧候选误当成 z1。未处理任意第三方重命名路径映射。
+不得据通过结果宣称实际 Hook 安装成功、无崩溃、Macro 生命周期正确或设备验收通过。
+Android/厂商 framework 的运行时方法可见性、类加载、进程隔离、真实权限、
+锁屏/熄屏/前台切换、闹钟触发、CTA 页面行为，仍需另行设备验证。
+日志与调用链约束提供结构性证据，不等价于完整控制流/数据流证明。
+未复制 APK 或整份 smali；宿主样本由 --decoded 显式提供并始终只读。
+
+首次本地核查（2026-12-14）
+--------------------------
+完整入口运行 12 个测试方法，出现 6 个失败子项，对应 4 类真实问题：
+- schedule 选择了新版 x（start），实际 reset 是 y。
+- dispatch 选择了 p0，实际时间退出分发是 q0。
+- nextStart 的旧 s/w 名称未命中，签名兜底存在多个候选，拒绝解析；新版是 x。
+- registerAddress 的旧 q/u 名称未命中，签名兜底存在多个候选，拒绝解析；新版是 v。
+其中两个歧义问题在“可解析性”和“职责”两组中各报告一次。
+TargetResolver、Macro、CTA、版本校验及源码模型守卫通过。
+失败保留为回归信号，没有 expectedFailure、跳过宿主或更改生产代码来制造通过。
+以上是修复前的历史结果，不代表当前工作区；实际结果以每次运行的源码和宿主输入为准。
+
+本轮独立审查修复后复跑（2026-12-14 22:16:28）
+---------------------------------------------
+使用 Glob 草稿/*212657/decoded 得到的唯一实际目录，只读运行完整入口。
+12 个测试方法全部通过，失败 0、错误 0、跳过 0，退出码 0。
+保留 schedule/reset 与 dispatch/switch 的职责及调用链校验；没有修改模块源码。
+日志保存于独立新批次：
+草稿/2026-12-14_221628_991875_13.8.1_compat_review_fix/compat_result.txt
+日志含完整命令、时间、退出码、输出及五个相关生产源码运行前后 SHA-256 摘要
+（Secure Hash Algorithm 256-bit，256 位安全散列，用于核对文件内容是否改变）。
+运行前后源码摘要一致；该结果仅代表本次快照，不代表其他并行修改完成后的最终状态。
+本次样本提供了 ForegroundInfo 声明，其字段检查实际执行通过；设备/框架运行时仍待验。

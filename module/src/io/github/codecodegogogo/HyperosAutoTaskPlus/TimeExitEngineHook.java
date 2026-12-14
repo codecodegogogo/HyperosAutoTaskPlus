@@ -22,14 +22,16 @@ final class TimeExitEngineHook {
         Class<?> bean = XposedHelpers.findClass("com.miui.autotask.bean.r", cl);
         Class<?> item = XposedHelpers.findClass(ConditionHookSupport.CLASS_TASK_ITEM, cl);
         Class<?> address = XposedHelpers.findClass("com.miui.autotask.taskitem.AddressTaskItem", cl);
-        Method schedule = HookUtils.findMethod(engine, new String[]{"t", "x"}, void.class, time);
-        Method nextStart = HookUtils.findMethod(engine, new String[]{"s", "w"}, void.class, time);
-        Method expired = HookUtils.findMethod(engine, new String[]{"R0", "T0", "Z0"}, boolean.class, time);
-        Method dispatch = HookUtils.findMethod(engine, new String[]{"k0", "p0"}, void.class, String.class);
-        Method load = HookUtils.findMethod(engine, new String[]{"u", "y"}, void.class, bean, boolean.class);
-        Method register = HookUtils.findMethod(engine, new String[]{"p", "t"}, void.class, item);
-        Method registerAddress = HookUtils.findMethod(engine, new String[]{"q", "u"}, void.class, address);
-        Method unregister = HookUtils.findMethod(engine, new String[]{"b1", "d1", "o1"},
+        boolean version138 = "g6.n".equals(engine.getName());
+        // 13.8.1 x(time) schedules the next START, not the reset alarm of old x(time).
+        Method schedule = HookUtils.findMethod(engine, version138 ? new String[]{"y"} : new String[]{"t", "x"}, void.class, time);
+        Method nextStart = HookUtils.findMethod(engine, version138 ? new String[]{"x"} : new String[]{"s", "w"}, void.class, time);
+        Method expired = HookUtils.findMethod(engine, version138 ? new String[]{"a1"} : new String[]{"R0", "T0", "Z0"}, boolean.class, time);
+        Method dispatch = HookUtils.findMethod(engine, version138 ? new String[]{"q0"} : new String[]{"k0", "p0"}, void.class, String.class);
+        Method load = HookUtils.findMethod(engine, version138 ? new String[]{"z"} : new String[]{"u", "y"}, void.class, bean, boolean.class);
+        Method register = HookUtils.findMethod(engine, version138 ? new String[]{"u"} : new String[]{"p", "t"}, void.class, item);
+        Method registerAddress = HookUtils.findMethod(engine, version138 ? new String[]{"v"} : new String[]{"q", "u"}, void.class, address);
+        Method unregister = HookUtils.findMethod(engine, version138 ? new String[]{"q1"} : new String[]{"b1", "d1", "o1"},
                 void.class, String.class, List.class);
         if (schedule == null || nextStart == null || expired == null || dispatch == null || load == null || unregister == null
                 || register == null || registerAddress == null) {
@@ -74,12 +76,12 @@ final class TimeExitEngineHook {
                 // Register exits now, but defer normal triggers until this run exits: some
                 // injected trigger registrations immediately notify and would replay the active task.
                 deferred(param.thisObject).add((String) XposedHelpers.callMethod(task, "n"));
-                if ((Boolean) XposedHelpers.callMethod(task, "p")) {
+                if (ModelCompat.explicitExit(task)) {
                     String uuid = (String) XposedHelpers.callMethod(task, "n");
                     String exitUuid = (String) XposedHelpers.callStaticMethod(TargetResolver.factory(cl), "v", uuid);
                     for (Object condition : list(task, "e")) {
                         if (!(Boolean) XposedHelpers.callMethod(condition, "k")) continue;
-                        XposedHelpers.callMethod(condition, "s", exitUuid);
+                        ModelCompat.uuid(condition, exitUuid);
                         HookUtils.invokeMethod(address.isInstance(condition) ? registerAddress : register,
                                 param.thisObject, condition);
                     }
@@ -91,7 +93,7 @@ final class TimeExitEngineHook {
             @Override protected void afterHookedMethod(MethodHookParam param) {
                 if (param.hasThrowable()) return;
                 Object task = taskForTime(param.thisObject, param.args[0]);
-                if (task == null || !enabled(task) || (Boolean) XposedHelpers.callMethod(task, "q")) return;
+                if (task == null || !enabled(task) || ModelCompat.executed(task)) return;
                 if (!deferred(param.thisObject).remove((String) XposedHelpers.callMethod(task, "n"))) return;
                 for (Object condition : list(task, "b")) {
                     if (!time.isInstance(condition)) {
@@ -130,7 +132,7 @@ final class TimeExitEngineHook {
     }
 
     private static boolean enabled(Object task) {
-        return task != null && (Boolean) XposedHelpers.callMethod(task, "o");
+        return task != null && ModelCompat.enabled(task);
     }
 
     private static boolean managed(Object task) {
@@ -143,7 +145,7 @@ final class TimeExitEngineHook {
         if (!managed(task)) return false;
         return !enabled(task) || !(Boolean) XposedHelpers.callStaticMethod(
                 DexInjector.runtime(TimeExitConditionHook.RUNTIME), "allowsTimeExit",
-                list(task, "b"), list(task, "e"), XposedHelpers.callMethod(task, "p"));
+                list(task, "b"), list(task, "e"), ModelCompat.explicitExit(task));
     }
 
     private static List<?> list(Object task, String getter) {

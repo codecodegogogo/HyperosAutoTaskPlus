@@ -46,6 +46,7 @@ public class ThenResultItem extends TaskItem {
 
     @Override public void n() { ThenRuntime.execute(this); }
     @Override public void o() { ThenRuntime.restore(this); }
+    public void p() { o(); } // 13.8.1 restoration; deliberately no @Override against legacy stubs.
 
     public boolean isSupportedVersion() { return schemaVersion != null && schemaVersion == SCHEMA_VERSION; }
     public boolean hasGroups() { return groups != null && !groups.isEmpty(); }

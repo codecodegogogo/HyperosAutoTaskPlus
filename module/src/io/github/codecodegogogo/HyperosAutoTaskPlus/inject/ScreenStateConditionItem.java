@@ -106,7 +106,7 @@ public class ScreenStateConditionItem extends TaskItem {
     ScreenStateConditionItem opposite() {
         ScreenStateConditionItem o = new ScreenStateConditionItem();
         o.set(!screenOn, 0, UNIT_SECOND);
-        o.s(j());
+        io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat.uuid(o, j());
         return o;
     }
 }

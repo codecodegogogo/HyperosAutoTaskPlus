@@ -1,5 +1,7 @@
 package io.github.codecodegogogo.HyperosAutoTaskPlus.inject;
 
+import io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat;
+
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -118,7 +120,7 @@ public final class FirstAppRuntime {
                 ? new FirstLeaveAppConditionItem()
                 : new FirstStartAppConditionItem();
         copyApps(src, dst);
-        dst.s(src.j());
+        ModelCompat.uuid(dst, src.j());
         return dst;
     }
 
@@ -157,7 +159,7 @@ public final class FirstAppRuntime {
             return;
         }
         ITEMS.put(uuid, it);
-        Log.i(TAG, "register " + it.e() + " uuid=" + uuid + " pkgs=" + it.z());
+        Log.i(TAG, "register " + it.e() + " uuid=" + uuid + " pkgs=" + ModelCompat.packages(it));
     }
 
     /** 对应 b2.j.b1()：任务停用/删除时按 uuid 反注册 */
@@ -221,11 +223,11 @@ public final class FirstAppRuntime {
 
     private static List allPkgs(LunchAppItem item) {
         ArrayList<String> result = new ArrayList<>();
-        String single = item.y();
+        String single = ModelCompat.packageName(item);
         if (!TextUtils.isEmpty(single)) {
             result.add(single);
         }
-        for (Object o : item.z()) {
+        for (Object o : ModelCompat.packages(item)) {
             if (o instanceof String && !result.contains(o)) {
                 result.add((String) o);
             }

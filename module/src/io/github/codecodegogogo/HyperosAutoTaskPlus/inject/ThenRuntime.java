@@ -7,6 +7,7 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import com.miui.autotask.taskitem.TaskItem;
+import io.github.codecodegogogo.HyperosAutoTaskPlus.ModelCompat;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -120,7 +121,7 @@ public final class ThenRuntime {
                 Throwable failure = null;
                 for (Undo entry : state.progress.undoReverse()) {
                     try {
-                        entry.item.o();
+                        ModelCompat.restore(entry.item);
                         state.progress.removeUndo(entry.key);
                         save(state);
                     } catch (Throwable t) {
@@ -170,10 +171,10 @@ public final class ThenRuntime {
                 if (!(result instanceof List)) return;
                 for (Object action : (List<?>) result) {
                     if (!(action instanceof ThenResultItem)) continue;
-                    boolean enabled = (Boolean) call(bean, "o");
-                    boolean explicitExit = (Boolean) call(bean, "p");
+                    boolean enabled = ModelCompat.enabled(bean);
+                    boolean explicitExit = ModelCompat.explicitExit(bean);
                     boolean timeRange = hasTimeRange(bean);
-                    boolean nativeExecuted = (Boolean) call(bean, "q");
+                    boolean nativeExecuted = ModelCompat.executed(bean);
                     if (!shouldKeepRestoration(enabled, explicitExit, timeRange, nativeExecuted)) {
                         // 原生已结束的时间窗口不能把旧快照带入下一轮，即使配置完全相同。
                         cancel(uuid);
@@ -185,7 +186,7 @@ public final class ThenRuntime {
                     State restored = load(item);
                     if (!restored.progress.hasUndo()) return;
                     // 活跃时间段的退出资格由原生维护；普通退出条件才需要恢复执行态。
-                    if (!timeRange && !nativeExecuted) call(bean, stateSetter, int.class, 2);
+                    if (!timeRange && !nativeExecuted) ModelCompat.state(bean, stateSetter, 2);
                     STATES.put(uuid, restored);
                     Log.i(TAG, "then restore snapshots loaded: " + uuid);
                     return;
@@ -234,8 +235,8 @@ public final class ThenRuntime {
             List<TaskItem> actions = ThenActionCodec.decodeAll(group.getActions());
             if (actions.isEmpty()) throw new IllegalArgumentException("再执行分组没有执行项目");
             for (TaskItem action : actions) {
-                action.s(owner);
-                action.p(false);
+                ModelCompat.uuid(action, owner);
+                ModelCompat.checked(action, false);
             }
             result.add(new PreparedGroup(group.delayMillis(), actions));
         }
@@ -291,7 +292,7 @@ public final class ThenRuntime {
                             save(state);
                         } catch (Throwable t) {
                             state.progress.removeUndo(action.e());
-                            try { action.o(); } catch (Throwable rollback) { t.addSuppressed(rollback); }
+                            try { ModelCompat.restore(action); } catch (Throwable rollback) { t.addSuppressed(rollback); }
                             throw t;
                         }
                     }
@@ -308,11 +309,7 @@ public final class ThenRuntime {
         if (item instanceof ActionChainResultItem || item instanceof ThenResultItem) return false;
         String key = item.e();
         if ("key_lock_screen_result_item".equals(key) || "key_absorbed_result_item".equals(key)) return false;
-        try {
-            return item.getClass().getMethod("o").getDeclaringClass() != TaskItem.class;
-        } catch (NoSuchMethodException e) {
-            return false;
-        }
+        return ModelCompat.overridesRestore(item);
     }
 
     private static void stopped(Run run, String message, Throwable error) {
@@ -430,7 +427,7 @@ public final class ThenRuntime {
 
     private static boolean expectsRestore(Object bean) throws Exception {
         if (bean == null) throw new IllegalStateException("自动任务已不存在");
-        return (Boolean) call(bean, "p") || TimeExitRuntime.hasImplicitTimeExit((List<?>) call(bean, "b"));
+        return ModelCompat.explicitExit(bean) || TimeExitRuntime.hasImplicitTimeExit((List<?>) call(bean, "b"));
     }
 
     private static boolean hasTimeRange(Object bean) throws Exception {
@@ -461,10 +458,6 @@ public final class ThenRuntime {
     private static Object call(Object target, String name) throws Exception {
         Method method = target.getClass().getMethod(name);
         return method.invoke(target);
-    }
-
-    private static void call(Object target, String name, Class<?> type, Object value) throws Exception {
-        target.getClass().getMethod(name, type).invoke(target, value);
     }
 
     private static void fail(String message, Throwable error) {

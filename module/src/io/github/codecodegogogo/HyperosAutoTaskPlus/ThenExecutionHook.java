@@ -85,7 +85,7 @@ final class ThenExecutionHook {
                     plan = support("copyPlan", state.plan);
                 }
                 if (!((Boolean) XposedHelpers.callMethod(plan, "hasGroups"))) return;
-                XposedHelpers.callMethod(plan, "s", param.args[0]);
+                ModelCompat.uuid(plan, (String) param.args[0]);
                 List<Object> result = new ArrayList<>((List<?>) param.getResult());
                 result.add(plan);
                 param.setResult(result);
@@ -822,7 +822,7 @@ final class ThenExecutionHook {
             add = XposedHelpers.callStaticMethod(TargetResolver.factory(state.loader), "B", row);
             items.add(add);
         }
-        XposedHelpers.callMethod(add, "u", actions(state, preference).isEmpty());
+        ModelCompat.defaultRow(add, actions(state, preference).isEmpty());
     }
 
     private static void notifyList(Object preference) {
