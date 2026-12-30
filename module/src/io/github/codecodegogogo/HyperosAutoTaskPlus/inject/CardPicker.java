@@ -41,6 +41,11 @@ final class CardPicker {
         int amount;
         int unit;
         int maxDigits = 5;
+        int inputType = InputType.TYPE_CLASS_NUMBER;
+        Integer minAmount;
+        Integer maxAmount;
+        String invalidAmountMessage;
+        boolean checkAtEnd;
 
         Spec(String title) {
             this(title, null, 0, 0);
@@ -70,7 +75,11 @@ final class CardPicker {
     }
 
     static void show(Context context, String title, List<Spec> specs, int selected, final OnPicked onPicked) {
-        showInternal(context, title, specs, selected, new OnConfirmed() {
+        show(context, title, specs, selected, null, onPicked);
+    }
+
+    static void show(Context context, String title, List<Spec> specs, int selected, View header, final OnPicked onPicked) {
+        showInternal(context, title, specs, selected, header, new OnConfirmed() {
             @Override
             public void onConfirmed(List<Card> cards) {
                 for (int i = 0; i < cards.size(); i++) {
@@ -87,7 +96,7 @@ final class CardPicker {
     /** 一次返回所有卡片里的数值和单位，卡片仍保持原生单选展开样式。 */
     static void showAll(Context context, String title, List<Spec> specs, int selected,
                         final OnPickedAll onPicked) {
-        showInternal(context, title, specs, selected, new OnConfirmed() {
+        showInternal(context, title, specs, selected, null, new OnConfirmed() {
             @Override
             public void onConfirmed(List<Card> cards) {
                 int[] amounts = new int[cards.size()];
@@ -102,7 +111,7 @@ final class CardPicker {
     }
 
     private static void showInternal(Context context, String title, List<Spec> specs, int selected,
-                                     final OnConfirmed onConfirmed) {
+                                     View header, final OnConfirmed onConfirmed) {
         if (context == null || specs == null || specs.isEmpty()) {
             return;
         }
@@ -110,6 +119,7 @@ final class CardPicker {
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(0, InjectUi.dp(context, 7), 0, 0);
+        if (header != null) column.addView(header);
         for (int i = 0; i < specs.size(); i++) {
             Card card = new Card(context, specs.get(i), cards);
             cards.add(card);
@@ -131,7 +141,7 @@ final class CardPicker {
         ScrollView scroll = new ScrollView(context);
         scroll.addView(column);
 
-        new AlertDialog.Builder(context)
+        AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle(title)
                 .setView(scroll)
                 .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
@@ -142,6 +152,38 @@ final class CardPicker {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+        // 带范围的数值输入仅在合法时确认；其它卡片沿用原有确认流程。
+        for (Spec spec : specs) {
+            if (spec.minAmount == null && spec.maxAmount == null) continue;
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(view -> {
+                for (Card card : cards) {
+                    if (card.selected && !card.validAmount()) return;
+                }
+                onConfirmed.onConfirmed(cards);
+                dialog.dismiss();
+            });
+            break;
+        }
+    }
+
+    /** 与屏幕状态单位按钮共用同一套颜色、圆角、描边和选中样式。 */
+    static void styleChoices(Context c, TextView[] choices, int selected, boolean single) {
+        int accent = InjectUi.appColor(c, "task_address_select_text_color", 0xFF0D84FF);
+        int muted = InjectUi.appColor(c, "task_un_select_text_color", 0x4D000000);
+        for (int index = 0; index < choices.length; index++) {
+            GradientDrawable background = new GradientDrawable();
+            background.setCornerRadius(InjectUi.dp(c, 14));
+            if (index == selected && !single) {
+                background.setColor(accent);
+                choices[index].setTextColor(Color.WHITE);
+            } else {
+                background.setColor(Color.TRANSPARENT);
+                background.setStroke(InjectUi.dp(c, 1), muted);
+                choices[index].setTextColor(single
+                        ? InjectUi.appColor(c, "task_default_task_title_color", Color.BLACK) : muted);
+            }
+            choices[index].setBackground(background);
+        }
     }
 
     private static final class Card {
@@ -152,11 +194,13 @@ final class CardPicker {
         final EditText input;
         final TextView[] units;
         final List<Card> siblings;
+        final Spec spec;
         int unit;
         boolean selected;
 
         Card(final Context c, Spec spec, List<Card> siblings) {
             this.siblings = siblings;
+            this.spec = spec;
             unit = spec.unit;
 
             root = new LinearLayout(c);
@@ -174,8 +218,9 @@ final class CardPicker {
             }
             FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.START | Gravity.CENTER_VERTICAL);
-            cp.leftMargin = InjectUi.dp(c, 16);
+                    (spec.checkAtEnd ? Gravity.END : Gravity.START) | Gravity.CENTER_VERTICAL);
+            if (spec.checkAtEnd) cp.rightMargin = InjectUi.dp(c, 16);
+            else cp.leftMargin = InjectUi.dp(c, 16);
             header.addView(check, cp);
             title = new TextView(c);
             title.setText(spec.title);
@@ -184,8 +229,8 @@ final class CardPicker {
             FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.START | Gravity.CENTER_VERTICAL);
-            tp.leftMargin = InjectUi.dp(c, 45);
-            tp.rightMargin = InjectUi.dp(c, 16);
+            tp.leftMargin = InjectUi.dp(c, spec.checkAtEnd ? 16 : 45);
+            tp.rightMargin = InjectUi.dp(c, spec.checkAtEnd ? 45 : 16);
             tp.topMargin = InjectUi.dp(c, 17);
             tp.bottomMargin = InjectUi.dp(c, 17);
             header.addView(title, tp);
@@ -194,7 +239,7 @@ final class CardPicker {
             body = new LinearLayout(c);
             body.setOrientation(LinearLayout.HORIZONTAL);
             body.setGravity(Gravity.CENTER_VERTICAL);
-            body.setPadding(InjectUi.dp(c, 45), 0, InjectUi.dp(c, 16), InjectUi.dp(c, 18));
+            body.setPadding(InjectUi.dp(c, spec.checkAtEnd ? 16 : 45), 0, InjectUi.dp(c, 16), InjectUi.dp(c, 18));
             if (spec.units == null) {
                 input = null;
                 units = new TextView[0];
@@ -202,7 +247,7 @@ final class CardPicker {
                 body.setPadding(0, 0, 0, InjectUi.dp(c, 4));
             } else {
                 input = new EditText(c);
-                input.setInputType(InputType.TYPE_CLASS_NUMBER);
+                input.setInputType(spec.inputType);
                 input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(spec.maxDigits)});
                 input.setSingleLine();
                 input.setGravity(Gravity.CENTER);
@@ -275,22 +320,20 @@ final class CardPicker {
         }
 
         void styleUnits(Context c) {
-            int accent = InjectUi.appColor(c, "task_address_select_text_color", 0xFF0D84FF);
-            int muted = InjectUi.appColor(c, "task_un_select_text_color", 0x4D000000);
-            boolean single = units.length == 1;
-            for (int i = 0; i < units.length; i++) {
-                GradientDrawable d = new GradientDrawable();
-                d.setCornerRadius(InjectUi.dp(c, 14));
-                if (i == unit && !single) {
-                    d.setColor(accent);
-                    units[i].setTextColor(Color.WHITE);
-                } else {
-                    d.setColor(Color.TRANSPARENT);
-                    d.setStroke(InjectUi.dp(c, 1), muted);
-                    units[i].setTextColor(single ? InjectUi.appColor(c, "task_default_task_title_color", Color.BLACK) : muted);
-                }
-                units[i].setBackground(d);
+            styleChoices(c, units, unit, units.length == 1);
+        }
+
+        boolean validAmount() {
+            if (input == null || (spec.minAmount == null && spec.maxAmount == null)) return true;
+            try {
+                int value = Integer.parseInt(input.getText().toString().trim());
+                if ((spec.minAmount == null || value >= spec.minAmount)
+                        && (spec.maxAmount == null || value <= spec.maxAmount)) return true;
+            } catch (NumberFormatException ignored) {
             }
+            input.setError(spec.invalidAmountMessage);
+            input.requestFocus();
+            return false;
         }
 
         int amount() {

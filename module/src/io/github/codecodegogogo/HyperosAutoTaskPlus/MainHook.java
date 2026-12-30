@@ -50,6 +50,8 @@ public class MainHook implements IXposedHookLoadPackage {
         HookUtils.step("macro foreground lifecycle", () -> MacroForegroundHook.install(lpparam));
         HookUtils.step("cta bypass", () -> CtaBypassHook.install(lpparam));
         HookUtils.step("toast setting", () -> ToastSettingHook.install(lpparam));
+        HookUtils.step("module info setting", () -> ModuleInfoSettingHook.install(lpparam));
+        HookUtils.step("module update notice", () -> ModuleUpdateHook.install(lpparam));
 
         try {
             UnlockAppResultHook.install(lpparam);
@@ -131,6 +133,9 @@ public class MainHook implements IXposedHookLoadPackage {
         }
 
         HookUtils.step("unlock failure condition", () -> UnlockFailureConditionHook.install(lpparam));
+        HookUtils.step("signal conditions", () -> SignalConditionHook.install(lpparam));
+        HookUtils.step("mobile network result", () -> MobileNetworkResultHook.install(lpparam));
+        HookUtils.step("mute exit condition", () -> MuteExitConditionHook.install(lpparam));
 
         HookUtils.step("then execution factory", () -> ConditionHookSupport.hookFactory(
                 lpparam.classLoader, "ThenRuntime", FirstAppKeys::isThenExecutionKey));

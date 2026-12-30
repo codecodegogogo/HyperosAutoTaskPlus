@@ -23,6 +23,9 @@ public final class FirstAppKeys {
 
     /** 隐身模式结果：开启/关闭权限中心的隐身模式（拒绝所有应用录音、定位和拍照） */
     public static final String KEY_INVISIBLE_MODE_RESULT = "key_invisible_mode_result_item";
+    public static final String KEY_MOBILE_NETWORK_RESULT = "key_mobile_network_mode_result_item";
+    public static final String KEY_WIFI_SIGNAL_CONDITION = "key_wifi_signal_condition_item";
+    public static final String KEY_MOBILE_SIGNAL_CONDITION = "key_mobile_signal_condition_item";
     /** 原生「定位」结果，隐身模式紧跟在它之后 */
     public static final String KEY_LOCATION_RESULT = "key_location_result_item";
 
@@ -95,6 +98,14 @@ public final class FirstAppKeys {
 
     public static boolean isInvisibleModeKey(String key) {
         return KEY_INVISIBLE_MODE_RESULT.equals(key);
+    }
+
+    public static boolean isSignalKey(String key) {
+        return KEY_WIFI_SIGNAL_CONDITION.equals(key) || KEY_MOBILE_SIGNAL_CONDITION.equals(key);
+    }
+
+    public static boolean isMobileNetworkKey(String key) {
+        return KEY_MOBILE_NETWORK_RESULT.equals(key);
     }
 
     public static boolean isDeviceActionKey(String key) {
